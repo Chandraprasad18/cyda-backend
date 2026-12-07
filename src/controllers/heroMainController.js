@@ -19,25 +19,23 @@ export const getHeroBySection = async (req, res) => {
     }
 };
 
-// Upsert Hero Image (Create / Update) - Cloudinary Ready
+// Upsert Hero Image (Create / Update) - Title removed, only image
 export const upsertHeroData = async (req, res) => {
     try {
         const { section } = req.params;
         const { sectionKey } = req.body;
+        const coverImage = req.file ? `/uploads/${req.file.filename}` : undefined;
+
         const targetSectionKey = (sectionKey || section).toLowerCase().trim();
 
-        const existingData = await HeroMain.findOne({ sectionKey: targetSectionKey });
-
-        let coverImage = existingData ? existingData.coverImage : "";
-
-        // ଯଦି ନୂଆ ଫାଇଲ୍ ଅପଲୋଡ୍ ହୋଇଥାଏ, ତେବେ ତାହାର Cloudinary URL (req.file.path) ନେବ
-        if (req.file) {
-            coverImage = req.file.path || req.file.secure_url;
-        }
+        const updateData = { 
+            sectionKey: targetSectionKey 
+        };
+        if (coverImage) updateData.coverImage = coverImage;
 
         const updated = await HeroMain.findOneAndUpdate(
             { sectionKey: targetSectionKey },
-            { sectionKey: targetSectionKey, coverImage },
+            updateData,
             { new: true, upsert: true, setDefaultsOnInsert: true }
         );
 
@@ -53,12 +51,14 @@ export const deleteHeroBySection = async (req, res) => {
         const { section } = req.params;
         const targetSection = section.toLowerCase().trim();
 
-        const existingData = await HeroMain.findOne({ sectionKey: targetSection });
-        if (!existingData) {
-            return res.status(200).json({ success: false, name: "Section data not found to delete" });
+        const deleted = await HeroMain.findOneAndDelete({
+            sectionKey: targetSection
+        });
+
+        if (!deleted) {
+            return res.status(200).json({ success: false, message: "Section data not found to delete" });
         }
 
-        await HeroMain.findOneAndDelete({ sectionKey: targetSection });
         res.status(200).json({ success: true, message: "Section deleted successfully!" });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });

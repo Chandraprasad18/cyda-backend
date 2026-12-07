@@ -21,6 +21,7 @@ export const createAboutHeroData = async (req, res) => {
     try {
         const { headingLine1, headingLine2, boldText, description } = req.body;
         
+        // Check if image file is provided
         if (!req.file) {
             return res.status(400).json({ success: false, message: "Image is required" });
         }
@@ -62,21 +63,12 @@ export const updateAboutHeroData = async (req, res) => {
         }
 
         let imageUrl = existingData.imageUrl;
-        
-        // Only update and delete old image if a brand new file was actually uploaded
         if (req.file) {
-            imageUrl = `uploads/${req.file.filename}`;
-            
-            if (existingData.imageUrl && !existingData.imageUrl.startsWith('http')) {
+            if (existingData.imageUrl) {
                 const oldPath = path.join(__dirname, "..", "..", existingData.imageUrl);
-                if (fs.existsSync(oldPath)) {
-                    try {
-                        fs.unlinkSync(oldPath);
-                    } catch (err) {
-                        console.error("Error removing old image file:", err);
-                    }
-                }
+                if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
             }
+            imageUrl = `uploads/${req.file.filename}`;
         }
 
         const updatedData = await AboutHero.findByIdAndUpdate(
@@ -104,15 +96,9 @@ export const deleteAboutHeroData = async (req, res) => {
             return res.status(404).json({ success: false, message: "Data not found" });
         }
 
-        if (existingData.imageUrl && !existingData.imageUrl.startsWith('http')) {
+        if (existingData.imageUrl) {
             const imagePath = path.join(__dirname, "..", "..", existingData.imageUrl);
-            if (fs.existsSync(imagePath)) {
-                try {
-                    fs.unlinkSync(imagePath);
-                } catch (err) {
-                    console.error("Error removing image file on delete:", err);
-                }
-            }
+            if (fs.existsSync(imagePath)) fs.unlinkSync(imagePath);
         }
 
         await AboutHero.findByIdAndDelete(id);
