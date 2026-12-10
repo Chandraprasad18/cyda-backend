@@ -1,4 +1,3 @@
-
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -38,15 +37,8 @@ import teamRoutes from "./routes/teamRoutes.js";
 import heroMainRoutes from "./routes/heroMainRoutes.js";
 import NewProgramRoutes from "./routes/NewProgramRoutes.js";
 import categoryRoutes from "./routes/Newroutes.js";
-
 import trendersHeroRoutes from "./routes/trendersHeroRoutes.js";
 import tenderDocumentRoutes from "./routes/tenderDocumentRoutes.js";
-
-
-// import trendersHeroRoutes from "./routes/trendersHeroRoutes.js;"
-import trendersHeroRoutes from "./routes/trendersHeroRoutes.js";
-import tenderDocumentRoutes from "./routes/tenderDocumentRoutes.js";
-
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -74,7 +66,6 @@ app.use(
         return callback(null, true);
       }
 
-      // Keep existing permissive CORS behaviour.
       return callback(null, true);
     },
     credentials: true,
@@ -88,9 +79,6 @@ app.use(
 // =====================================================
 app.use(
   helmet({
-    crossOriginResourcePolicy: {
-      policy: "cross-origin",
-    },
     crossOriginResourcePolicy: { policy: "cross-origin" },
   })
 );
@@ -102,24 +90,13 @@ app.use(express.urlencoded({ extended: true, limit: "20mb" }));
 
 // =====================================================
 // UPLOADS DIRECTORY
-// IMPORTANT: All upload routes must use this same directory.
-// On Render, set UPLOADS_DIR to your Persistent Disk path.
 // =====================================================
 const UPLOADS_PATH = path.resolve(
   process.env.UPLOADS_DIR || path.join(process.cwd(), "uploads")
 );
 
-const TENDER_DOCS_PATH = path.join(
-  UPLOADS_PATH,
-  "tenders",
-  "docs"
-);
-
-const TENDER_HERO_PATH = path.join(
-  UPLOADS_PATH,
-  "tenders",
-  "hero"
-);
+const TENDER_DOCS_PATH = path.join(UPLOADS_PATH, "tenders", "docs");
+const TENDER_HERO_PATH = path.join(UPLOADS_PATH, "tenders", "hero");
 
 fs.mkdirSync(UPLOADS_PATH, { recursive: true });
 fs.mkdirSync(TENDER_DOCS_PATH, { recursive: true });
@@ -134,7 +111,6 @@ console.log("--------------------------------");
 
 // =====================================================
 // STATIC UPLOADS ROUTE
-// Example: /uploads/tenders/docs/example.pdf
 // =====================================================
 app.use(
   "/uploads",
@@ -142,19 +118,6 @@ app.use(
     fallthrough: true,
     index: false,
     dotfiles: "deny",
-// UPLOADS FOLDER & STATIC ROUTE
-// =====================================================
-const UPLOADS_PATH = path.resolve(process.cwd(), "uploads");
-
-if (!fs.existsSync(UPLOADS_PATH)) {
-  fs.mkdirSync(UPLOADS_PATH, { recursive: true });
-}
-
-console.log("STATIC UPLOADS PATH:", UPLOADS_PATH);
-
-app.use(
-  "/uploads",
-  express.static(UPLOADS_PATH, {
     setHeaders: (res) => {
       res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
       res.setHeader("Access-Control-Allow-Origin", "*");
@@ -164,7 +127,6 @@ app.use(
 
 // =====================================================
 // TENDER FILE CHECK ROUTE
-// Example: /api/tenders/check-file?file=example.pdf
 // =====================================================
 app.get("/api/tenders/check-file", (req, res) => {
   const fileName = path.basename(String(req.query.file || ""));
@@ -236,29 +198,13 @@ app.use("/api/tenders/hero", trendersHeroRoutes);
 app.use("/api/tenders/documents", tenderDocumentRoutes);
 
 // =====================================================
-// VENDOR CATCH-ALL ROUTE
-// Keep this AFTER all specific API routes.
+// VENDOR CATCH-ALL ROUTE (Keep AFTER specific routes)
 // =====================================================
 app.use("/api", vendorRoutes);
 
 // =====================================================
 // ROOT ROUTE
 // =====================================================
-// app.use("/api/tenders/hero",trendersHeroRoutes);
-app.use("/api/tenders/hero", trendersHeroRoutes);
-app.use("/api/tenders/documents", tenderDocumentRoutes);
-
-
-// =====================================================
-// TENDER HERO ROUTE — KEEP BEFORE /api/tenders
-// =====================================================
-
-
-// =====================================================
-// VENDOR CATCH-ALL ROUTE — KEEP AFTER SPECIFIC ROUTES
-// =====================================================
-app.use("/api", vendorRoutes);
-
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
@@ -304,5 +250,4 @@ app.listen(PORT, () => {
   console.log(`Server is running successfully on port ${PORT}`);
 });
 
-export default app;
 export default app;

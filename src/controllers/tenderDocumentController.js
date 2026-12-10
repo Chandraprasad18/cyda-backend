@@ -1,14 +1,10 @@
 import fs from "fs";
 import path from "path";
-<<<<<<< HEAD
 import mongoose from "mongoose";
-=======
->>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
 import TenderDocument, { TENDER_SECTIONS } from "../models/tenderDocumentModel.js";
 
 const DOCS_URL_PREFIX = "/uploads/tenders/docs/";
 
-<<<<<<< HEAD
 const MIME_BY_EXT = {
     ".pdf": "application/pdf",
     ".doc": "application/msword",
@@ -17,8 +13,6 @@ const MIME_BY_EXT = {
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
-=======
->>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
 const toDiskPath = (fileUrl) => {
     if (!fileUrl || !fileUrl.startsWith(DOCS_URL_PREFIX)) {
         return null;
@@ -43,7 +37,6 @@ const normalizeSection = (rawSection) => {
     return TENDER_SECTIONS.includes(value) ? value : "tender";
 };
 
-<<<<<<< HEAD
 const sanitizeDownloadName = (rawName, fallbackExt = ".pdf") => {
     const cleaned = path
         .basename(rawName || "document")
@@ -58,16 +51,11 @@ const sanitizeDownloadName = (rawName, fallbackExt = ".pdf") => {
     return MIME_BY_EXT[ext] ? cleaned : `${cleaned}${fallbackExt}`;
 };
 
-=======
->>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
 const formatDocument = (doc) => ({
     _id: doc._id,
     section: doc.section,
     title: doc.title,
-<<<<<<< HEAD
-=======
     // Keep "year" alias so frontend items ({ year, reportLink }) work seamlessly
->>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
     year: doc.title,
     fileName: doc.fileName,
     originalName: doc.originalName,
@@ -78,11 +66,7 @@ const formatDocument = (doc) => ({
     updatedAt: doc.updatedAt
 });
 
-<<<<<<< HEAD
-// GET: Fetch all tender documents (optional ?section=tender|hammiyala|fdp)
-=======
 // GET: Fetch all tender documents (PDF & Word) (optional ?section=tender|hammiyala|fdp)
->>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
 export const getTenderDocuments = async (req, res) => {
     try {
         const filter = {};
@@ -107,7 +91,6 @@ export const getTenderDocuments = async (req, res) => {
     }
 };
 
-<<<<<<< HEAD
 // GET: Download a tender document by ID
 export const downloadTenderDocument = async (req, res) => {
     try {
@@ -167,10 +150,7 @@ export const downloadTenderDocument = async (req, res) => {
     }
 };
 
-// POST: Upload / Create a new tender document
-=======
 // POST: Upload / Create a new tender document (PDF or Word)
->>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
 export const createTenderDocument = async (req, res) => {
     const uploadedDiskPath = req.file?.path || null;
 
@@ -217,17 +197,12 @@ export const createTenderDocument = async (req, res) => {
     }
 };
 
-<<<<<<< HEAD
-// PUT: Update title / section / file of an existing tender document
-=======
 // PUT: Update title / section / file (PDF or Word) of an existing tender document
->>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
 export const updateTenderDocument = async (req, res) => {
     const uploadedDiskPath = req.file?.path || null;
 
     try {
         const { id } = req.params;
-<<<<<<< HEAD
 
         if (!isValidObjectId(id)) {
             removeFileSafely(uploadedDiskPath);
@@ -237,8 +212,6 @@ export const updateTenderDocument = async (req, res) => {
             });
         }
 
-=======
->>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
         const existing = await TenderDocument.findById(id);
 
         if (!existing) {
@@ -300,8 +273,7 @@ export const updateTenderDocument = async (req, res) => {
     }
 };
 
-<<<<<<< HEAD
-// DELETE: Delete a tender document and remove its file
+// DELETE: Delete a tender document and remove its file (PDF or Word)
 export const deleteTenderDocument = async (req, res) => {
     try {
         const { id } = req.params;
@@ -313,12 +285,6 @@ export const deleteTenderDocument = async (req, res) => {
             });
         }
 
-=======
-// DELETE: Delete a tender document and remove its file (PDF or Word)
-export const deleteTenderDocument = async (req, res) => {
-    try {
-        const { id } = req.params;
->>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
         const deleted = await TenderDocument.findByIdAndDelete(id);
 
         if (!deleted) {

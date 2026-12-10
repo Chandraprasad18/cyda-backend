@@ -91,7 +91,7 @@ const handleBannerUpload = (req, res, next) => {
     });
 };
 
-// Test route
+// Test route (/api/tenders/hero/test)
 router.get("/test", (req, res) => {
     res.status(200).json({
         success: true,
@@ -99,10 +99,10 @@ router.get("/test", (req, res) => {
     });
 });
 
-// GET current banner
+// GET current banner (/api/tenders/hero)
 router.get("/", getTenderHero);
 
-// POST upload / change banner image only
+// POST upload / change banner image only (/api/tenders/hero)
 router.post("/", handleBannerUpload, updateTenderHero);
 
 export default router;
