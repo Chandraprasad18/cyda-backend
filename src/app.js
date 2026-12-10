@@ -1,7 +1,4 @@
-<<<<<<< HEAD
-=======
 
->>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -42,26 +39,20 @@ import heroMainRoutes from "./routes/heroMainRoutes.js";
 import NewProgramRoutes from "./routes/NewProgramRoutes.js";
 import categoryRoutes from "./routes/Newroutes.js";
 
-<<<<<<< HEAD
 import trendersHeroRoutes from "./routes/trendersHeroRoutes.js";
 import tenderDocumentRoutes from "./routes/tenderDocumentRoutes.js";
 
-=======
 
 // import trendersHeroRoutes from "./routes/trendersHeroRoutes.js;"
 import trendersHeroRoutes from "./routes/trendersHeroRoutes.js";
 import tenderDocumentRoutes from "./routes/tenderDocumentRoutes.js";
 
 
->>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-<<<<<<< HEAD
 
-=======
->>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
 app.set("trust proxy", 1);
 
 // =====================================================
@@ -82,11 +73,8 @@ app.use(
       if (!origin || allowedOrigins.has(origin)) {
         return callback(null, true);
       }
-<<<<<<< HEAD
 
       // Keep existing permissive CORS behaviour.
-=======
->>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
       return callback(null, true);
     },
     credentials: true,
@@ -100,26 +88,19 @@ app.use(
 // =====================================================
 app.use(
   helmet({
-<<<<<<< HEAD
     crossOriginResourcePolicy: {
       policy: "cross-origin",
     },
-=======
     crossOriginResourcePolicy: { policy: "cross-origin" },
->>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
   })
 );
 
 app.use(compression());
-<<<<<<< HEAD
 
-=======
->>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
 app.use(express.json({ limit: "20mb" }));
 app.use(express.urlencoded({ extended: true, limit: "20mb" }));
 
 // =====================================================
-<<<<<<< HEAD
 // UPLOADS DIRECTORY
 // IMPORTANT: All upload routes must use this same directory.
 // On Render, set UPLOADS_DIR to your Persistent Disk path.
@@ -161,7 +142,6 @@ app.use(
     fallthrough: true,
     index: false,
     dotfiles: "deny",
-=======
 // UPLOADS FOLDER & STATIC ROUTE
 // =====================================================
 const UPLOADS_PATH = path.resolve(process.cwd(), "uploads");
@@ -175,7 +155,6 @@ console.log("STATIC UPLOADS PATH:", UPLOADS_PATH);
 app.use(
   "/uploads",
   express.static(UPLOADS_PATH, {
->>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
     setHeaders: (res) => {
       res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
       res.setHeader("Access-Control-Allow-Origin", "*");
@@ -184,7 +163,6 @@ app.use(
 );
 
 // =====================================================
-<<<<<<< HEAD
 // TENDER FILE CHECK ROUTE
 // Example: /api/tenders/check-file?file=example.pdf
 // =====================================================
@@ -218,8 +196,6 @@ app.get("/api/tenders/check-file", (req, res) => {
 });
 
 // =====================================================
-=======
->>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
 // ROUTES MOUNTING
 // =====================================================
 app.use("/api/stories", storyRoutes);
@@ -252,7 +228,6 @@ app.use("/api/team", teamRoutes);
 app.use("/api/heromain", heroMainRoutes);
 app.use("/api/newprograms", NewProgramRoutes);
 app.use("/api/content", categoryRoutes);
-<<<<<<< HEAD
 
 // =====================================================
 // TENDERS ROUTES
@@ -269,7 +244,6 @@ app.use("/api", vendorRoutes);
 // =====================================================
 // ROOT ROUTE
 // =====================================================
-=======
 // app.use("/api/tenders/hero",trendersHeroRoutes);
 app.use("/api/tenders/hero", trendersHeroRoutes);
 app.use("/api/tenders/documents", tenderDocumentRoutes);
@@ -285,7 +259,6 @@ app.use("/api/tenders/documents", tenderDocumentRoutes);
 // =====================================================
 app.use("/api", vendorRoutes);
 
->>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
@@ -331,8 +304,5 @@ app.listen(PORT, () => {
   console.log(`Server is running successfully on port ${PORT}`);
 });
 
-<<<<<<< HEAD
 export default app;
-=======
 export default app;
->>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
