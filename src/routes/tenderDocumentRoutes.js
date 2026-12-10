@@ -5,7 +5,10 @@ import fs from "fs";
 
 import {
     getTenderDocuments,
+<<<<<<< HEAD
     downloadTenderDocument,
+=======
+>>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
     createTenderDocument,
     updateTenderDocument,
     deleteTenderDocument
@@ -98,6 +101,7 @@ const handleDocumentUpload = (req, res, next) => {
     });
 };
 
+<<<<<<< HEAD
 // GET all tender documents
 router.get("/", getTenderDocuments);
 
@@ -108,6 +112,15 @@ router.get("/download/:id", downloadTenderDocument);
 router.post("/", handleDocumentUpload, createTenderDocument);
 
 // PUT update tender document
+=======
+// GET all tender documents (PDF & Word)
+router.get("/", getTenderDocuments);
+
+// POST upload new tender document (PDF or Word)
+router.post("/", handleDocumentUpload, createTenderDocument);
+
+// PUT update tender document / title / section
+>>>>>>> dae363b1b7ae9935b3dd913c8248a293f54633e2
 router.put("/:id", handleDocumentUpload, updateTenderDocument);
 
 // DELETE tender document
