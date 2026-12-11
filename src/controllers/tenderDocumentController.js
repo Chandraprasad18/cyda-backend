@@ -1,7 +1,25 @@
+
 import fs from "fs";
 import path from "path";
 import mongoose from "mongoose";
-import TenderDocument, { TENDER_SECTIONS } from "../models/tenderDocumentModel.js";
+
+import TenderDocument, {
+    TENDER_SECTIONS
+} from "../models/tenderDocumentModel.js";
+
+// ========================================
+// PERMANENT UPLOAD STORAGE CONFIGURATION
+// ========================================
+
+const UPLOADS_ROOT = path.resolve(
+    process.env.UPLOADS_DIR || path.join(process.cwd(), "uploads")
+);
+
+const DOCS_FOLDER = path.join(
+    UPLOADS_ROOT,
+    "tenders",
+    "docs"
+);
 
 const DOCS_URL_PREFIX = "/uploads/tenders/docs/";
 
@@ -11,14 +29,27 @@ const MIME_BY_EXT = {
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 };
 
-const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+const isValidObjectId = (id) =>
+    mongoose.Types.ObjectId.isValid(id);
+
+// ========================================
+// FILE PATH HELPERS
+// ========================================
 
 const toDiskPath = (fileUrl) => {
-    if (!fileUrl || !fileUrl.startsWith(DOCS_URL_PREFIX)) {
+    if (typeof fileUrl !== "string") return null;
+
+    if (!fileUrl.startsWith(DOCS_URL_PREFIX)) {
         return null;
     }
-    const cleanPath = fileUrl.replace(/^\/+/, "");
-    return path.join(process.cwd(), cleanPath);
+
+    const filename = path.basename(fileUrl);
+
+    if (!filename || filename !== fileUrl.slice(DOCS_URL_PREFIX.length)) {
+        return null;
+    }
+
+    return path.join(DOCS_FOLDER, filename);
 };
 
 const removeFileSafely = (filePath) => {
@@ -26,18 +57,31 @@ const removeFileSafely = (filePath) => {
 
     fs.unlink(filePath, (err) => {
         if (err && err.code !== "ENOENT") {
-            console.error("Failed to remove tender document:", filePath, err);
+            console.error(
+                "Failed to remove tender document:",
+                filePath,
+                err
+            );
         }
     });
 };
 
 const normalizeSection = (rawSection) => {
-    if (!rawSection || typeof rawSection !== "string") return "tender";
+    if (!rawSection || typeof rawSection !== "string") {
+        return "tender";
+    }
+
     const value = rawSection.trim().toLowerCase();
-    return TENDER_SECTIONS.includes(value) ? value : "tender";
+
+    return TENDER_SECTIONS.includes(value)
+        ? value
+        : "tender";
 };
 
-const sanitizeDownloadName = (rawName, fallbackExt = ".pdf") => {
+const sanitizeDownloadName = (
+    rawName,
+    fallbackExt = ".pdf"
+) => {
     const cleaned = path
         .basename(rawName || "document")
         .replace(/["\r\n/\\]/g, "_")
@@ -48,14 +92,20 @@ const sanitizeDownloadName = (rawName, fallbackExt = ".pdf") => {
     }
 
     const ext = path.extname(cleaned).toLowerCase();
-    return MIME_BY_EXT[ext] ? cleaned : `${cleaned}${fallbackExt}`;
+
+    return MIME_BY_EXT[ext]
+        ? cleaned
+        : `${cleaned}${fallbackExt}`;
 };
+
+// ========================================
+// FORMAT DOCUMENT
+// ========================================
 
 const formatDocument = (doc) => ({
     _id: doc._id,
     section: doc.section,
     title: doc.title,
-    // Keep "year" alias so frontend items ({ year, reportLink }) work seamlessly
     year: doc.title,
     fileName: doc.fileName,
     originalName: doc.originalName,
@@ -66,23 +116,31 @@ const formatDocument = (doc) => ({
     updatedAt: doc.updatedAt
 });
 
-// GET: Fetch all tender documents (PDF & Word) (optional ?section=tender|hammiyala|fdp)
+// ========================================
+// GET ALL DOCUMENTS
+// ========================================
+
 export const getTenderDocuments = async (req, res) => {
     try {
         const filter = {};
+
         if (req.query?.section) {
             filter.section = normalizeSection(req.query.section);
         }
 
-        const docs = await TenderDocument.find(filter).sort({ createdAt: -1 });
+        const docs = await TenderDocument
+            .find(filter)
+            .sort({ createdAt: -1 });
 
         return res.status(200).json({
             success: true,
             message: "Tender documents fetched successfully",
             data: docs.map(formatDocument)
         });
+
     } catch (error) {
         console.error("Get Tender Documents Error:", error);
+
         return res.status(500).json({
             success: false,
             message: "Failed to fetch tender documents",
@@ -91,7 +149,10 @@ export const getTenderDocuments = async (req, res) => {
     }
 };
 
-// GET: Download a tender document by ID
+// ========================================
+// DOWNLOAD DOCUMENT
+// ========================================
+
 export const downloadTenderDocument = async (req, res) => {
     try {
         const { id } = req.params;
@@ -114,34 +175,61 @@ export const downloadTenderDocument = async (req, res) => {
 
         const diskPath = toDiskPath(doc.fileUrl);
 
-        if (diskPath && fs.existsSync(diskPath)) {
-            const diskExt = path.extname(diskPath).toLowerCase();
-            const fallbackExt = MIME_BY_EXT[diskExt] ? diskExt : ".pdf";
-            const downloadName = sanitizeDownloadName(
-                doc.originalName || doc.fileName || doc.title,
-                fallbackExt
-            );
-            const contentType = MIME_BY_EXT[path.extname(downloadName).toLowerCase()] || MIME_BY_EXT[fallbackExt];
-
-            res.setHeader("Content-Type", contentType);
-
-            return res.download(diskPath, downloadName, (err) => {
-                if (err && !res.headersSent) {
-                    console.error("res.download error:", err);
-                    return res.status(500).json({
-                        success: false,
-                        message: "Error streaming document file"
-                    });
-                }
+        if (!diskPath) {
+            return res.status(404).json({
+                success: false,
+                message: "Invalid document storage path."
             });
         }
 
-        return res.status(404).json({
-            success: false,
-            message: "Document file not found on server storage. Please re-upload from Admin."
+        try {
+            await fs.promises.access(diskPath, fs.constants.R_OK);
+        } catch {
+            console.error("Tender PDF missing:", {
+                id: doc._id,
+                fileUrl: doc.fileUrl,
+                expectedPath: diskPath
+            });
+
+            return res.status(404).json({
+                success: false,
+                message: "Document file not found in persistent storage. Please verify storage configuration."
+            });
+        }
+
+        const diskExt = path.extname(diskPath).toLowerCase();
+
+        const fallbackExt = MIME_BY_EXT[diskExt]
+            ? diskExt
+            : ".pdf";
+
+        const downloadName = sanitizeDownloadName(
+            doc.originalName || doc.fileName || doc.title,
+            fallbackExt
+        );
+
+        const contentType =
+            MIME_BY_EXT[path.extname(downloadName).toLowerCase()] ||
+            MIME_BY_EXT[fallbackExt];
+
+        res.setHeader("Content-Type", contentType);
+
+        return res.download(diskPath, downloadName, (err) => {
+            if (err) {
+                console.error("Document download error:", err);
+
+                if (!res.headersSent) {
+                    res.status(500).json({
+                        success: false,
+                        message: "Error downloading document."
+                    });
+                }
+            }
         });
+
     } catch (error) {
         console.error("Download Tender Document Error:", error);
+
         return res.status(500).json({
             success: false,
             message: "Failed to download tender document",
@@ -150,7 +238,10 @@ export const downloadTenderDocument = async (req, res) => {
     }
 };
 
-// POST: Upload / Create a new tender document (PDF or Word)
+// ========================================
+// CREATE / UPLOAD DOCUMENT
+// ========================================
+
 export const createTenderDocument = async (req, res) => {
     const uploadedDiskPath = req.file?.path || null;
 
@@ -158,18 +249,27 @@ export const createTenderDocument = async (req, res) => {
         if (!req.file) {
             return res.status(400).json({
                 success: false,
-                message: "Please select a PDF or Word (.doc / .docx) file to upload."
+                message: "Please select a PDF or Word file."
             });
         }
 
-        const rawTitle = (req.body?.title || req.body?.year || "").trim();
+        const rawTitle = (
+            req.body?.title ||
+            req.body?.year ||
+            ""
+        ).trim();
+
         const fallbackTitle = path.basename(
             req.file.originalname,
             path.extname(req.file.originalname)
         );
+
         const title = rawTitle || fallbackTitle;
+
         const section = normalizeSection(req.body?.section);
-        const fileUrl = `${DOCS_URL_PREFIX}${req.file.filename}`;
+
+        const fileUrl =
+            `${DOCS_URL_PREFIX}${req.file.filename}`;
 
         const created = await TenderDocument.create({
             section,
@@ -185,8 +285,10 @@ export const createTenderDocument = async (req, res) => {
             message: "Tender document uploaded successfully",
             data: formatDocument(created)
         });
+
     } catch (error) {
         console.error("Create Tender Document Error:", error);
+
         removeFileSafely(uploadedDiskPath);
 
         return res.status(500).json({
@@ -197,7 +299,10 @@ export const createTenderDocument = async (req, res) => {
     }
 };
 
-// PUT: Update title / section / file (PDF or Word) of an existing tender document
+// ========================================
+// UPDATE DOCUMENT
+// ========================================
+
 export const updateTenderDocument = async (req, res) => {
     const uploadedDiskPath = req.file?.path || null;
 
@@ -206,6 +311,7 @@ export const updateTenderDocument = async (req, res) => {
 
         if (!isValidObjectId(id)) {
             removeFileSafely(uploadedDiskPath);
+
             return res.status(400).json({
                 success: false,
                 message: "Invalid tender document ID"
@@ -216,6 +322,7 @@ export const updateTenderDocument = async (req, res) => {
 
         if (!existing) {
             removeFileSafely(uploadedDiskPath);
+
             return res.status(404).json({
                 success: false,
                 message: "Tender document not found"
@@ -224,14 +331,23 @@ export const updateTenderDocument = async (req, res) => {
 
         const updatePayload = {};
 
-        if (typeof req.body?.title === "string" && req.body.title.trim()) {
+        if (
+            typeof req.body?.title === "string" &&
+            req.body.title.trim()
+        ) {
             updatePayload.title = req.body.title.trim();
-        } else if (typeof req.body?.year === "string" && req.body.year.trim()) {
+
+        } else if (
+            typeof req.body?.year === "string" &&
+            req.body.year.trim()
+        ) {
             updatePayload.title = req.body.year.trim();
         }
 
         if (req.body?.section) {
-            updatePayload.section = normalizeSection(req.body.section);
+            updatePayload.section = normalizeSection(
+                req.body.section
+            );
         }
 
         const oldDiskPath = toDiskPath(existing.fileUrl);
@@ -239,7 +355,8 @@ export const updateTenderDocument = async (req, res) => {
         if (req.file) {
             updatePayload.fileName = req.file.filename;
             updatePayload.originalName = req.file.originalname;
-            updatePayload.fileUrl = `${DOCS_URL_PREFIX}${req.file.filename}`;
+            updatePayload.fileUrl =
+                `${DOCS_URL_PREFIX}${req.file.filename}`;
             updatePayload.fileSize = req.file.size || 0;
         }
 
@@ -247,12 +364,12 @@ export const updateTenderDocument = async (req, res) => {
             id,
             { $set: updatePayload },
             {
-                returnDocument: "after",
+                new: true,
                 runValidators: true
             }
         );
 
-        if (req.file && oldDiskPath && oldDiskPath !== uploadedDiskPath) {
+        if (req.file && oldDiskPath) {
             removeFileSafely(oldDiskPath);
         }
 
@@ -261,8 +378,10 @@ export const updateTenderDocument = async (req, res) => {
             message: "Tender document updated successfully",
             data: formatDocument(updated)
         });
+
     } catch (error) {
         console.error("Update Tender Document Error:", error);
+
         removeFileSafely(uploadedDiskPath);
 
         return res.status(500).json({
@@ -273,7 +392,10 @@ export const updateTenderDocument = async (req, res) => {
     }
 };
 
-// DELETE: Delete a tender document and remove its file (PDF or Word)
+// ========================================
+// DELETE DOCUMENT
+// ========================================
+
 export const deleteTenderDocument = async (req, res) => {
     try {
         const { id } = req.params;
@@ -299,10 +421,14 @@ export const deleteTenderDocument = async (req, res) => {
         return res.status(200).json({
             success: true,
             message: "Tender document deleted successfully",
-            data: { _id: deleted._id }
+            data: {
+                _id: deleted._id
+            }
         });
+
     } catch (error) {
         console.error("Delete Tender Document Error:", error);
+
         return res.status(500).json({
             success: false,
             message: "Failed to delete tender document",

@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 export const TENDER_SECTIONS = [
@@ -14,26 +15,31 @@ const tenderDocumentSchema = new mongoose.Schema(
             default: "tender",
             index: true
         },
+
         title: {
             type: String,
             required: [true, "Document title is required"],
             trim: true
         },
+
         fileName: {
             type: String,
             required: true,
             trim: true
         },
+
         originalName: {
             type: String,
             required: true,
             trim: true
         },
+
         fileUrl: {
             type: String,
             required: true,
             trim: true
         },
+
         fileSize: {
             type: Number,
             default: 0
