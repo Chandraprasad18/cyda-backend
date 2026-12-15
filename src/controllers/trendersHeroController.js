@@ -2,6 +2,10 @@ import fs from "fs";
 import path from "path";
 import TenderHero from "../models/trendersHeroModel.js";
 
+const uploadsDir = path.resolve(
+    process.env.UPLOADS_DIR || path.join(process.cwd(), "uploads")
+);
+
 const removeFileSafely = (filePath) => {
     if (!filePath) return;
 
@@ -13,11 +17,14 @@ const removeFileSafely = (filePath) => {
 };
 
 const toDiskPath = (relativeUrl) => {
-    if (!relativeUrl || !relativeUrl.startsWith("/uploads/tenders/")) {
+    if (typeof relativeUrl !== "string" || !relativeUrl.startsWith("/uploads/")) {
         return null;
     }
-    const cleanPath = relativeUrl.replace(/^\/+/, "");
-    return path.join(process.cwd(), cleanPath);
+    const filename = path.basename(relativeUrl);
+    if (!filename || filename !== relativeUrl.slice("/uploads/".length)) {
+        return null;
+    }
+    return path.join(uploadsDir, filename);
 };
 
 const formatHero = (banner) => {
@@ -74,7 +81,7 @@ export const updateTenderHero = async (req, res) => {
         const updateFields = {};
 
         if (hasImage) {
-            const newImageUrl = `/uploads/tenders/${req.file.filename}`;
+            const newImageUrl = `/uploads/${req.file.filename}`;
             updateFields.image = newImageUrl;
             updateFields.imageUrl = newImageUrl;
         }

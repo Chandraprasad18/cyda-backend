@@ -1,27 +1,15 @@
-
 import fs from "fs";
 import path from "path";
 import mongoose from "mongoose";
 
-import TenderDocument, {
-    TENDER_SECTIONS
-} from "../models/tenderDocumentModel.js";
-
-// ========================================
-// PERMANENT UPLOAD STORAGE CONFIGURATION
-// ========================================
+import TenderDocument, { resolveSection } from "../models/tenderDocumentModel.js";
 
 const UPLOADS_ROOT = path.resolve(
     process.env.UPLOADS_DIR || path.join(process.cwd(), "uploads")
 );
 
-const DOCS_FOLDER = path.join(
-    UPLOADS_ROOT,
-    "tenders",
-    "docs"
-);
-
-const DOCS_URL_PREFIX = "/uploads/tenders/docs/";
+const DOCS_FOLDER = UPLOADS_ROOT;
+const DOCS_URL_PREFIX = "/uploads/";
 
 const MIME_BY_EXT = {
     ".pdf": "application/pdf",
@@ -29,27 +17,41 @@ const MIME_BY_EXT = {
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 };
 
-const isValidObjectId = (id) =>
-    mongoose.Types.ObjectId.isValid(id);
-
-// ========================================
-// FILE PATH HELPERS
-// ========================================
+const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
 const toDiskPath = (fileUrl) => {
-    if (typeof fileUrl !== "string") return null;
+    if (typeof fileUrl !== "string" || !fileUrl.trim()) return null;
 
-    if (!fileUrl.startsWith(DOCS_URL_PREFIX)) {
+    let cleanUrl = fileUrl.trim();
+
+    if (/^https?:\/\//i.test(cleanUrl)) {
+        try {
+            cleanUrl = new URL(cleanUrl).pathname;
+        } catch {
+            return null;
+        }
+    }
+
+    if (!cleanUrl.startsWith("/")) {
+        cleanUrl = `/${cleanUrl}`;
+    }
+
+    if (!cleanUrl.startsWith(DOCS_URL_PREFIX)) return null;
+
+    const relativePart = cleanUrl.slice(DOCS_URL_PREFIX.length);
+    if (!relativePart || relativePart.includes("..")) return null;
+
+    const filename = path.basename(relativePart);
+    if (!filename) return null;
+
+    const rootResolved = path.resolve(DOCS_FOLDER);
+    const resolvedPath = path.resolve(rootResolved, filename);
+
+    if (!resolvedPath.startsWith(`${rootResolved}${path.sep}`)) {
         return null;
     }
 
-    const filename = path.basename(fileUrl);
-
-    if (!filename || filename !== fileUrl.slice(DOCS_URL_PREFIX.length)) {
-        return null;
-    }
-
-    return path.join(DOCS_FOLDER, filename);
+    return resolvedPath;
 };
 
 const removeFileSafely = (filePath) => {
@@ -57,31 +59,14 @@ const removeFileSafely = (filePath) => {
 
     fs.unlink(filePath, (err) => {
         if (err && err.code !== "ENOENT") {
-            console.error(
-                "Failed to remove tender document:",
-                filePath,
-                err
-            );
+            console.error("Failed to remove tender document:", filePath, err);
         }
     });
 };
 
-const normalizeSection = (rawSection) => {
-    if (!rawSection || typeof rawSection !== "string") {
-        return "tender";
-    }
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-    const value = rawSection.trim().toLowerCase();
-
-    return TENDER_SECTIONS.includes(value)
-        ? value
-        : "tender";
-};
-
-const sanitizeDownloadName = (
-    rawName,
-    fallbackExt = ".pdf"
-) => {
+const sanitizeDownloadName = (rawName, fallbackExt = ".pdf") => {
     const cleaned = path
         .basename(rawName || "document")
         .replace(/["\r\n/\\]/g, "_")
@@ -92,55 +77,50 @@ const sanitizeDownloadName = (
     }
 
     const ext = path.extname(cleaned).toLowerCase();
-
-    return MIME_BY_EXT[ext]
-        ? cleaned
-        : `${cleaned}${fallbackExt}`;
+    return MIME_BY_EXT[ext] ? cleaned : `${cleaned}${fallbackExt}`;
 };
 
-// ========================================
-// FORMAT DOCUMENT
-// ========================================
+const formatDocument = (doc) => {
+    const { section, isCustom } = resolveSection(doc.section);
 
-const formatDocument = (doc) => ({
-    _id: doc._id,
-    section: doc.section,
-    title: doc.title,
-    year: doc.title,
-    fileName: doc.fileName,
-    originalName: doc.originalName,
-    fileUrl: doc.fileUrl,
-    reportLink: doc.fileUrl,
-    fileSize: doc.fileSize,
-    createdAt: doc.createdAt,
-    updatedAt: doc.updatedAt
-});
-
-// ========================================
-// GET ALL DOCUMENTS
-// ========================================
+    return {
+        _id: doc._id,
+        section,
+        sectionTitle: section,
+        sectionHeading: isCustom ? section : "",
+        heading: section,
+        isNewEntry: isCustom,
+        title: doc.title,
+        subHeading: doc.title,
+        year: doc.title,
+        fileName: doc.fileName,
+        originalName: doc.originalName,
+        fileUrl: doc.fileUrl,
+        reportLink: doc.fileUrl,
+        fileSize: doc.fileSize,
+        createdAt: doc.createdAt,
+        updatedAt: doc.updatedAt
+    };
+};
 
 export const getTenderDocuments = async (req, res) => {
     try {
         const filter = {};
 
         if (req.query?.section) {
-            filter.section = normalizeSection(req.query.section);
+            const { section } = resolveSection(req.query.section);
+            filter.section = new RegExp(`^${escapeRegex(section)}$`, "i");
         }
 
-        const docs = await TenderDocument
-            .find(filter)
-            .sort({ createdAt: -1 });
+        const docs = await TenderDocument.find(filter).sort({ createdAt: -1 });
 
         return res.status(200).json({
             success: true,
             message: "Tender documents fetched successfully",
             data: docs.map(formatDocument)
         });
-
     } catch (error) {
         console.error("Get Tender Documents Error:", error);
-
         return res.status(500).json({
             success: false,
             message: "Failed to fetch tender documents",
@@ -148,10 +128,6 @@ export const getTenderDocuments = async (req, res) => {
         });
     }
 };
-
-// ========================================
-// DOWNLOAD DOCUMENT
-// ========================================
 
 export const downloadTenderDocument = async (req, res) => {
     try {
@@ -198,16 +174,11 @@ export const downloadTenderDocument = async (req, res) => {
         }
 
         const diskExt = path.extname(diskPath).toLowerCase();
-
-        const fallbackExt = MIME_BY_EXT[diskExt]
-            ? diskExt
-            : ".pdf";
-
+        const fallbackExt = MIME_BY_EXT[diskExt] ? diskExt : ".pdf";
         const downloadName = sanitizeDownloadName(
             doc.originalName || doc.fileName || doc.title,
             fallbackExt
         );
-
         const contentType =
             MIME_BY_EXT[path.extname(downloadName).toLowerCase()] ||
             MIME_BY_EXT[fallbackExt];
@@ -217,7 +188,6 @@ export const downloadTenderDocument = async (req, res) => {
         return res.download(diskPath, downloadName, (err) => {
             if (err) {
                 console.error("Document download error:", err);
-
                 if (!res.headersSent) {
                     res.status(500).json({
                         success: false,
@@ -226,10 +196,8 @@ export const downloadTenderDocument = async (req, res) => {
                 }
             }
         });
-
     } catch (error) {
         console.error("Download Tender Document Error:", error);
-
         return res.status(500).json({
             success: false,
             message: "Failed to download tender document",
@@ -237,10 +205,6 @@ export const downloadTenderDocument = async (req, res) => {
         });
     }
 };
-
-// ========================================
-// CREATE / UPLOAD DOCUMENT
-// ========================================
 
 export const createTenderDocument = async (req, res) => {
     const uploadedDiskPath = req.file?.path || null;
@@ -254,6 +218,8 @@ export const createTenderDocument = async (req, res) => {
         }
 
         const rawTitle = (
+            req.body?.subHeading ||
+            req.body?.subheading ||
             req.body?.title ||
             req.body?.year ||
             ""
@@ -263,16 +229,22 @@ export const createTenderDocument = async (req, res) => {
             req.file.originalname,
             path.extname(req.file.originalname)
         );
-
         const title = rawTitle || fallbackTitle;
 
-        const section = normalizeSection(req.body?.section);
+        const rawSectionInput =
+            req.body?.heading ||
+            req.body?.section ||
+            req.body?.sectionTitle ||
+            req.body?.sectionName ||
+            "tender";
 
-        const fileUrl =
-            `${DOCS_URL_PREFIX}${req.file.filename}`;
+        const { section, isCustom } = resolveSection(rawSectionInput);
+        const fileUrl = `${DOCS_URL_PREFIX}${req.file.filename}`;
 
         const created = await TenderDocument.create({
             section,
+            sectionHeading: isCustom ? section : "",
+            isNewEntry: isCustom,
             title,
             fileName: req.file.filename,
             originalName: req.file.originalname,
@@ -285,12 +257,9 @@ export const createTenderDocument = async (req, res) => {
             message: "Tender document uploaded successfully",
             data: formatDocument(created)
         });
-
     } catch (error) {
         console.error("Create Tender Document Error:", error);
-
         removeFileSafely(uploadedDiskPath);
-
         return res.status(500).json({
             success: false,
             message: "Failed to upload tender document",
@@ -298,10 +267,6 @@ export const createTenderDocument = async (req, res) => {
         });
     }
 };
-
-// ========================================
-// UPDATE DOCUMENT
-// ========================================
 
 export const updateTenderDocument = async (req, res) => {
     const uploadedDiskPath = req.file?.path || null;
@@ -311,7 +276,6 @@ export const updateTenderDocument = async (req, res) => {
 
         if (!isValidObjectId(id)) {
             removeFileSafely(uploadedDiskPath);
-
             return res.status(400).json({
                 success: false,
                 message: "Invalid tender document ID"
@@ -322,7 +286,6 @@ export const updateTenderDocument = async (req, res) => {
 
         if (!existing) {
             removeFileSafely(uploadedDiskPath);
-
             return res.status(404).json({
                 success: false,
                 message: "Tender document not found"
@@ -331,23 +294,27 @@ export const updateTenderDocument = async (req, res) => {
 
         const updatePayload = {};
 
-        if (
-            typeof req.body?.title === "string" &&
-            req.body.title.trim()
-        ) {
-            updatePayload.title = req.body.title.trim();
+        const nextTitle =
+            req.body?.subHeading ??
+            req.body?.subheading ??
+            req.body?.title ??
+            req.body?.year;
 
-        } else if (
-            typeof req.body?.year === "string" &&
-            req.body.year.trim()
-        ) {
-            updatePayload.title = req.body.year.trim();
+        if (typeof nextTitle === "string" && nextTitle.trim()) {
+            updatePayload.title = nextTitle.trim();
         }
 
-        if (req.body?.section) {
-            updatePayload.section = normalizeSection(
-                req.body.section
-            );
+        const rawSectionInput =
+            req.body?.heading ??
+            req.body?.section ??
+            req.body?.sectionTitle ??
+            req.body?.sectionName;
+
+        if (typeof rawSectionInput === "string" && rawSectionInput.trim()) {
+            const { section, isCustom } = resolveSection(rawSectionInput);
+            updatePayload.section = section;
+            updatePayload.sectionHeading = isCustom ? section : "";
+            updatePayload.isNewEntry = isCustom;
         }
 
         const oldDiskPath = toDiskPath(existing.fileUrl);
@@ -355,18 +322,14 @@ export const updateTenderDocument = async (req, res) => {
         if (req.file) {
             updatePayload.fileName = req.file.filename;
             updatePayload.originalName = req.file.originalname;
-            updatePayload.fileUrl =
-                `${DOCS_URL_PREFIX}${req.file.filename}`;
+            updatePayload.fileUrl = `${DOCS_URL_PREFIX}${req.file.filename}`;
             updatePayload.fileSize = req.file.size || 0;
         }
 
         const updated = await TenderDocument.findByIdAndUpdate(
             id,
             { $set: updatePayload },
-            {
-                new: true,
-                runValidators: true
-            }
+            { new: true, runValidators: true }
         );
 
         if (req.file && oldDiskPath) {
@@ -378,12 +341,9 @@ export const updateTenderDocument = async (req, res) => {
             message: "Tender document updated successfully",
             data: formatDocument(updated)
         });
-
     } catch (error) {
         console.error("Update Tender Document Error:", error);
-
         removeFileSafely(uploadedDiskPath);
-
         return res.status(500).json({
             success: false,
             message: "Failed to update tender document",
@@ -391,10 +351,6 @@ export const updateTenderDocument = async (req, res) => {
         });
     }
 };
-
-// ========================================
-// DELETE DOCUMENT
-// ========================================
 
 export const deleteTenderDocument = async (req, res) => {
     try {
@@ -421,14 +377,10 @@ export const deleteTenderDocument = async (req, res) => {
         return res.status(200).json({
             success: true,
             message: "Tender document deleted successfully",
-            data: {
-                _id: deleted._id
-            }
+            data: { _id: deleted._id }
         });
-
     } catch (error) {
         console.error("Delete Tender Document Error:", error);
-
         return res.status(500).json({
             success: false,
             message: "Failed to delete tender document",

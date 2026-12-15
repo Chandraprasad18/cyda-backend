@@ -1,4 +1,3 @@
-
 import express from "express";
 import multer from "multer";
 import path from "path";
@@ -22,11 +21,7 @@ const UPLOADS_ROOT = path.resolve(
     process.env.UPLOADS_DIR || path.join(process.cwd(), "uploads")
 );
 
-const uploadDir = path.join(
-    UPLOADS_ROOT,
-    "tenders",
-    "docs"
-);
+const uploadDir = UPLOADS_ROOT;
 
 fs.mkdirSync(uploadDir, { recursive: true });
 
@@ -69,19 +64,12 @@ const storage = multer.diskStorage({
     },
 
     filename: (req, file, cb) => {
-        const ext = path.extname(file.originalname).toLowerCase();
+        const rawExt = path.extname(file.originalname || "").toLowerCase();
+        const ext = ALLOWED_EXTENSIONS.has(rawExt) ? rawExt : ".pdf";
 
-        if (!ALLOWED_EXTENSIONS.has(ext)) {
-            return cb(new Error("Invalid document extension."));
-        }
+        const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
 
-        const uniqueSuffix =
-            `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
-
-        cb(
-            null,
-            `tender-doc-${uniqueSuffix}${ext}`
-        );
+        cb(null, `tender-doc-${uniqueSuffix}${ext}`);
     }
 });
 
@@ -90,10 +78,8 @@ const storage = multer.diskStorage({
 // ========================================
 
 const fileFilter = (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-
+    const ext = path.extname(file.originalname || "").toLowerCase();
     const isAllowedExt = ALLOWED_EXTENSIONS.has(ext);
-
     const isAllowedMime = ALLOWED_MIME_TYPES.has(file.mimetype);
 
     if (isAllowedExt && isAllowedMime) {
@@ -112,7 +98,6 @@ const fileFilter = (req, file, cb) => {
 const upload = multer({
     storage,
     fileFilter,
-
     limits: {
         fileSize: 15 * 1024 * 1024
     }
@@ -124,7 +109,6 @@ const upload = multer({
 
 const handleDocumentUpload = (req, res, next) => {
     upload.any()(req, res, (err) => {
-
         if (err) {
             if (err.code === "LIMIT_FILE_SIZE") {
                 return res.status(400).json({
@@ -141,9 +125,8 @@ const handleDocumentUpload = (req, res, next) => {
 
         if (!req.file && Array.isArray(req.files) && req.files.length > 0) {
             const matchedFile =
-                req.files.find((file) =>
-                    allowedFieldNames.has(file.fieldname)
-                ) || req.files[0];
+                req.files.find((file) => allowedFieldNames.has(file.fieldname)) ||
+                req.files[0];
 
             req.file = matchedFile;
         }

@@ -10,7 +10,9 @@ import {
 
 const router = express.Router();
 
-const uploadDir = path.join(process.cwd(), "uploads", "tenders");
+const uploadDir = path.resolve(
+    process.env.UPLOADS_DIR || path.join(process.cwd(), "uploads")
+);
 
 if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });

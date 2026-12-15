@@ -95,12 +95,10 @@ const UPLOADS_PATH = path.resolve(
   process.env.UPLOADS_DIR || path.join(process.cwd(), "uploads")
 );
 
-const TENDER_DOCS_PATH = path.join(UPLOADS_PATH, "tenders", "docs");
-const TENDER_HERO_PATH = path.join(UPLOADS_PATH, "tenders", "hero");
+const TENDER_DOCS_PATH = UPLOADS_PATH;
+const TENDER_HERO_PATH = UPLOADS_PATH;
 
 fs.mkdirSync(UPLOADS_PATH, { recursive: true });
-fs.mkdirSync(TENDER_DOCS_PATH, { recursive: true });
-fs.mkdirSync(TENDER_HERO_PATH, { recursive: true });
 
 console.log("--------------------------------");
 console.log("BACKEND DIRECTORY:", process.cwd());
@@ -153,7 +151,7 @@ app.get("/api/tenders/check-file", (req, res) => {
     success: true,
     message: "Tender document exists.",
     fileName,
-    fileUrl: `/uploads/tenders/docs/${encodeURIComponent(fileName)}`,
+    fileUrl: `/uploads/${encodeURIComponent(fileName)}`,
   });
 });
 
