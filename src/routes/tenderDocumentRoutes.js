@@ -36,6 +36,8 @@ const allowedFieldNames = new Set([
     "word",
     "doc",
     "docx",
+    "image",
+    "img",
     "file",
     "document",
     "report"
@@ -44,13 +46,20 @@ const allowedFieldNames = new Set([
 const ALLOWED_EXTENSIONS = new Set([
     ".pdf",
     ".doc",
-    ".docx"
+    ".docx",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".webp"
 ]);
 
 const ALLOWED_MIME_TYPES = new Set([
     "application/pdf",
     "application/msword",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "image/png",
+    "image/jpeg",
+    "image/webp",
     "application/octet-stream"
 ]);
 
@@ -87,7 +96,7 @@ const fileFilter = (req, file, cb) => {
     }
 
     return cb(
-        new Error("Only PDF and Word (.doc, .docx) files are allowed.")
+        new Error("Only PDF, Word (.doc, .docx), and Image (.png, .jpg, .jpeg, .webp) files are allowed.")
     );
 };
 

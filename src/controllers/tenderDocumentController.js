@@ -14,12 +14,16 @@ const DOCS_URL_PREFIX = "/uploads/";
 const MIME_BY_EXT = {
     ".pdf": "application/pdf",
     ".doc": "application/msword",
-    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp"
 };
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
-const toDiskPath = (fileUrl) => {
+const resolveExistingDiskPath = async (fileUrl) => {
     if (typeof fileUrl !== "string" || !fileUrl.trim()) return null;
 
     let cleanUrl = fileUrl.trim();
@@ -38,20 +42,38 @@ const toDiskPath = (fileUrl) => {
 
     if (!cleanUrl.startsWith(DOCS_URL_PREFIX)) return null;
 
-    const relativePart = cleanUrl.slice(DOCS_URL_PREFIX.length);
+    const relativePart = cleanUrl.slice(DOCS_URL_PREFIX.length).replace(/^\/+/, "");
     if (!relativePart || relativePart.includes("..")) return null;
 
-    const filename = path.basename(relativePart);
-    if (!filename) return null;
-
     const rootResolved = path.resolve(DOCS_FOLDER);
-    const resolvedPath = path.resolve(rootResolved, filename);
+    const candidates = [];
 
-    if (!resolvedPath.startsWith(`${rootResolved}${path.sep}`)) {
-        return null;
+    const directCandidate = path.resolve(rootResolved, relativePart);
+    if (directCandidate.startsWith(`${rootResolved}${path.sep}`)) {
+        candidates.push(directCandidate);
     }
 
-    return resolvedPath;
+    const baseName = path.basename(relativePart);
+    if (baseName) {
+        const flatCandidate = path.resolve(rootResolved, baseName);
+        if (
+            flatCandidate.startsWith(`${rootResolved}${path.sep}`) &&
+            !candidates.includes(flatCandidate)
+        ) {
+            candidates.push(flatCandidate);
+        }
+    }
+
+    for (const candidate of candidates) {
+        try {
+            await fs.promises.access(candidate, fs.constants.R_OK);
+            return candidate;
+        } catch {
+            // Try next candidate path
+        }
+    }
+
+    return candidates[0] || null;
 };
 
 const removeFileSafely = (filePath) => {
@@ -149,7 +171,7 @@ export const downloadTenderDocument = async (req, res) => {
             });
         }
 
-        const diskPath = toDiskPath(doc.fileUrl);
+        const diskPath = await resolveExistingDiskPath(doc.fileUrl);
 
         if (!diskPath) {
             return res.status(404).json({
@@ -161,10 +183,11 @@ export const downloadTenderDocument = async (req, res) => {
         try {
             await fs.promises.access(diskPath, fs.constants.R_OK);
         } catch {
-            console.error("Tender PDF missing:", {
+            console.error("Tender file missing:", {
                 id: doc._id,
                 fileUrl: doc.fileUrl,
-                expectedPath: diskPath
+                expectedPath: diskPath,
+                uploadsRoot: DOCS_FOLDER
             });
 
             return res.status(404).json({
@@ -181,7 +204,8 @@ export const downloadTenderDocument = async (req, res) => {
         );
         const contentType =
             MIME_BY_EXT[path.extname(downloadName).toLowerCase()] ||
-            MIME_BY_EXT[fallbackExt];
+            MIME_BY_EXT[fallbackExt] ||
+            "application/octet-stream";
 
         res.setHeader("Content-Type", contentType);
 
@@ -213,7 +237,7 @@ export const createTenderDocument = async (req, res) => {
         if (!req.file) {
             return res.status(400).json({
                 success: false,
-                message: "Please select a PDF or Word file."
+                message: "Please select a PDF, Word, or Image file."
             });
         }
 
@@ -317,7 +341,7 @@ export const updateTenderDocument = async (req, res) => {
             updatePayload.isNewEntry = isCustom;
         }
 
-        const oldDiskPath = toDiskPath(existing.fileUrl);
+        const oldDiskPath = await resolveExistingDiskPath(existing.fileUrl);
 
         if (req.file) {
             updatePayload.fileName = req.file.filename;
@@ -332,7 +356,7 @@ export const updateTenderDocument = async (req, res) => {
             { new: true, runValidators: true }
         );
 
-        if (req.file && oldDiskPath) {
+        if (req.file && oldDiskPath && oldDiskPath !== req.file.path) {
             removeFileSafely(oldDiskPath);
         }
 
@@ -372,7 +396,7 @@ export const deleteTenderDocument = async (req, res) => {
             });
         }
 
-        removeFileSafely(toDiskPath(deleted.fileUrl));
+        removeFileSafely(await resolveExistingDiskPath(deleted.fileUrl));
 
         return res.status(200).json({
             success: true,
