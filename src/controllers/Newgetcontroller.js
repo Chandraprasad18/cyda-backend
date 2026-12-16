@@ -70,7 +70,7 @@ export const upsertCategoryData = async (req, res) => {
 
         res.status(200).json({ 
             success: true, 
-            message: "ସଫଳତାର ସହ ସେଭ୍/ଅପ୍‌ଡେଟ୍ ହୋଇଗଲା!", 
+            message: "Updated successfully", 
             data: updatedData 
         });
     } catch (error) {
