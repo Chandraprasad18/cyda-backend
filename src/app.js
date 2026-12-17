@@ -39,6 +39,7 @@ import NewProgramRoutes from "./routes/NewProgramRoutes.js";
 import categoryRoutes from "./routes/Newroutes.js";
 import trendersHeroRoutes from "./routes/trendersHeroRoutes.js";
 import tenderDocumentRoutes from "./routes/tenderDocumentRoutes.js";
+import storyBannerRoutes from "./routes/storyBannerRoutes.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -195,10 +196,13 @@ app.use("/api/content", categoryRoutes);
 app.use("/api/tenders/hero", trendersHeroRoutes);
 app.use("/api/tenders/documents", tenderDocumentRoutes);
 
+app.use("/api/storybanner", storyBannerRoutes);
+
 // =====================================================
 // VENDOR CATCH-ALL ROUTE (Keep AFTER specific routes)
 // =====================================================
 app.use("/api", vendorRoutes);
+
 
 // =====================================================
 // ROOT ROUTE
